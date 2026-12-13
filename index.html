@@ -1,0 +1,894 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RupeeLedger - Interest Calculator & Record Keeper</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Crisp Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+    <!-- Toast Notification Container (Replaces alert/confirm) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-100 transform transition-all scale-100">
+            <div class="flex items-center gap-4 mb-4">
+                <div id="modal-icon-bg" class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i id="modal-icon" class="fa-solid fa-triangle-exclamation text-xl"></i>
+                </div>
+                <div>
+                    <h3 id="modal-title" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+                    <p id="modal-message" class="text-sm text-slate-500 mt-1">Are you sure you want to proceed?</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+                <button id="modal-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+                    Cancel
+                </button>
+                <button id="modal-confirm-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-md shadow-rose-600/20 transition">
+                    Yes, Proceed
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation / Header with Custom SVG Graphic -->
+    <header class="bg-gradient-to-r from-indigo-900 via-brand-700 to-purple-800 text-white shadow-lg relative overflow-hidden">
+        <!-- Decorative Background SVG Shapes -->
+        <svg class="absolute right-0 top-0 h-full w-1/2 opacity-10 pointer-events-none" viewBox="0 0 400 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="320" cy="40" r="140" fill="url(#grad1)"/>
+            <circle cx="220" cy="180" r="100" fill="url(#grad2)"/>
+            <defs>
+                <linearGradient id="grad1" x1="180" y1="-100" x2="460" y2="180" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#FFFFFF"/>
+                    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="grad2" x1="120" y1="80" x2="320" y2="280" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#A5B4FC"/>
+                    <stop offset="1" stop-color="#A5B4FC" stop-opacity="0"/>
+                </linearGradient>
+            </defs>
+        </svg>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 relative z-10">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <!-- Custom Brand Logo SVG -->
+                    <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="w-7 h-7 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 3h12"/>
+                            <path d="M6 8h12"/>
+                            <path d="m6 13 8.5 8"/>
+                            <path d="M6 13h3"/>
+                            <path d="M9 13c6.667 0 6.667-10 0-10"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+                            RupeeLedger
+                            <span class="text-xs font-semibold uppercase tracking-wider bg-amber-400/20 text-amber-200 border border-amber-300/30 px-2.5 py-0.5 rounded-full">Pro</span>
+                        </h1>
+                        <p class="text-indigo-200 text-xs sm:text-sm mt-0.5">Smart Interest Calculator & Financial Record Keeper</p>
+                    </div>
+                </div>
+
+                <!-- Data Management Action Toolbar (Backup, Restore, Reset) -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <button onclick="backupData()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/25 border border-white/15 text-sm font-medium backdrop-blur-sm transition shadow-sm">
+                        <i class="fa-solid fa-download text-emerald-300"></i>
+                        <span>Backup</span>
+                    </button>
+                    
+                    <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/25 border border-white/15 text-sm font-medium backdrop-blur-sm transition shadow-sm cursor-pointer">
+                        <i class="fa-solid fa-upload text-sky-300"></i>
+                        <span>Restore</span>
+                        <input type="file" id="restore-file-input" accept=".json" class="hidden" onchange="restoreData(event)">
+                    </label>
+
+                    <button onclick="confirmReset()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 active:bg-rose-500/40 border border-rose-400/30 text-rose-100 text-sm font-medium backdrop-blur-sm transition shadow-sm">
+                        <i class="fa-solid fa-rotate-left text-rose-300"></i>
+                        <span>Reset</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+        <!-- Top Summary KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+            <!-- Total Interest Card -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 relative overflow-hidden group hover:shadow-md transition">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Interest</p>
+                        <h2 id="kpi-interest" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">₹0.00</h2>
+                        <p id="kpi-interest-count" class="text-xs text-slate-500 mt-1.5 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span> 0 entries recorded
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-percent text-xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Extra Charge Card -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 relative overflow-hidden group hover:shadow-md transition">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Extra Charge</p>
+                        <h2 id="kpi-extra" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">₹0.00</h2>
+                        <p id="kpi-extra-count" class="text-xs text-slate-500 mt-1.5 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> 0 entries recorded
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-file-invoice-dollar text-xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grand Total Card -->
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-5 sm:p-6 shadow-md relative overflow-hidden group hover:shadow-lg transition">
+                <!-- Subtle Graphic Wave -->
+                <svg class="absolute bottom-0 right-0 w-32 h-24 opacity-10 pointer-events-none" viewBox="0 0 100 100" fill="none">
+                    <path d="M0 100 C 30 50, 70 50, 100 0 L 100 100 Z" fill="white"/>
+                </svg>
+                <div class="flex justify-between items-start relative z-10">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-indigo-300">Grand Total</p>
+                        <h2 id="kpi-grand" class="text-2xl sm:text-3xl font-extrabold text-white mt-2">₹0.00</h2>
+                        <p class="text-xs text-slate-300 mt-1.5 flex items-center gap-1">
+                            <i class="fa-solid fa-layer-group text-emerald-400"></i> Combined Interest & Charges
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-white/10 text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-indian-rupee-sign text-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Two-Column Workspace: Left = Calculator & Entry Form | Right = Ledger Table -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+            
+            <!-- Left Column (5 cols on lg): Smart Interest Calculator & Direct Entry -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- Interest Calculator Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-brand-100 text-brand-600 flex items-center justify-center">
+                                <i class="fa-solid fa-calculator text-sm"></i>
+                            </div>
+                            <h2 class="font-bold text-slate-800">Interest Calculator</h2>
+                        </div>
+                        <!-- Simple / Compound Toggle -->
+                        <div class="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
+                            <button type="button" id="btn-simple" onclick="setInterestType('simple')" class="px-2.5 py-1 rounded-lg bg-white text-brand-600 shadow-sm transition">Simple</button>
+                            <button type="button" id="btn-compound" onclick="setInterestType('compound')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Compound</button>
+                        </div>
+                    </div>
+
+                    <div class="p-6 space-y-4">
+                        <!-- Principal Amount -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Principal Amount (₹)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 font-semibold">₹</span>
+                                <input type="number" id="calc-principal" placeholder="e.g. 50000" min="0" step="any" oninput="calculateInterest()"
+                                    class="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-slate-800 font-medium transition">
+                            </div>
+                        </div>
+
+                        <!-- Rate & Time Grid -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Interest Rate (%)</label>
+                                <div class="flex rounded-xl border border-slate-200 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 overflow-hidden transition">
+                                    <input type="number" id="calc-rate" placeholder="e.g. 12" min="0" step="any" oninput="calculateInterest()"
+                                        class="w-full px-3.5 py-2.5 outline-none text-slate-800 font-medium">
+                                    <select id="calc-rate-period" onchange="calculateInterest()" class="bg-slate-50 border-l border-slate-200 px-2.5 text-xs font-semibold text-slate-600 outline-none">
+                                        <option value="yearly">/ Yr</option>
+                                        <option value="monthly">/ Mo</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Time Duration</label>
+                                <div class="flex rounded-xl border border-slate-200 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 overflow-hidden transition">
+                                    <input type="number" id="calc-time" placeholder="e.g. 1" min="0" step="any" oninput="calculateInterest()"
+                                        class="w-full px-3.5 py-2.5 outline-none text-slate-800 font-medium">
+                                    <select id="calc-time-unit" onchange="calculateInterest()" class="bg-slate-50 border-l border-slate-200 px-2.5 text-xs font-semibold text-slate-600 outline-none">
+                                        <option value="years">Yrs</option>
+                                        <option value="months">Mos</option>
+                                        <option value="days">Days</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Calculation Preview Box -->
+                        <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl p-4 border border-indigo-100/80 mt-2">
+                            <div class="flex justify-between items-center text-sm mb-1.5">
+                                <span class="text-slate-600 font-medium">Calculated Interest:</span>
+                                <span id="calc-result-interest" class="text-lg font-extrabold text-brand-700">₹0.00</span>
+                            </div>
+                            <div class="flex justify-between items-center text-xs text-slate-500 pt-1.5 border-t border-indigo-200/50">
+                                <span>Total Payable (Principal + Interest):</span>
+                                <span id="calc-result-total" class="font-bold text-slate-700">₹0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- One-Click Transfer to Record Form -->
+                        <button type="button" onclick="transferToRecord()" class="w-full py-2.5 px-4 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-sm flex items-center justify-center gap-2 transition border border-brand-200/60">
+                            <i class="fa-solid fa-arrow-down"></i>
+                            <span>Use Calculated Interest in Record</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Add New Record Form Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                            <i class="fa-solid fa-plus text-sm"></i>
+                        </div>
+                        <h2 class="font-bold text-slate-800">Add New Record</h2>
+                    </div>
+
+                    <form id="record-form" onsubmit="addRecord(event)" class="p-6 space-y-4">
+                        <!-- Column 1: Date -->
+                        <div>
+                            <label for="rec-date" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">1. Date</label>
+                            <input type="date" id="rec-date" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-slate-800 font-medium transition">
+                        </div>
+
+                        <!-- Column 2: Details (Two Selectable Options: 1. Interest, 2. Extra Charge) -->
+                        <div>
+                            <label for="rec-details" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">2. Details (Category)</label>
+                            <div class="relative">
+                                <select id="rec-details" required
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-slate-800 font-medium appearance-none bg-white transition">
+                                    <option value="Interest">1. Interest</option>
+                                    <option value="Extra Charge">2. Extra Charge</option>
+                                </select>
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-500">
+                                    <i class="fa-solid fa-chevron-down text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Column 3: Amount -->
+                        <div>
+                            <label for="rec-amount" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">3. Amount (₹)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 font-semibold">₹</span>
+                                <input type="number" id="rec-amount" placeholder="0.00" min="0.01" step="any" required
+                                    class="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-slate-800 font-medium transition">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold text-sm shadow-md shadow-brand-600/20 flex items-center justify-center gap-2 transition mt-2">
+                            <i class="fa-solid fa-check-circle"></i>
+                            <span>Save Record to Ledger</span>
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+
+            <!-- Right Column (7 cols on lg): Data Records Table & Totals -->
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col">
+                
+                <!-- Table Header & Filter Controls -->
+                <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                            <i class="fa-solid fa-table-list text-sm"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800">Financial Records</h2>
+                            <p class="text-xs text-slate-500">Auto-saved locally on your device</p>
+                        </div>
+                    </div>
+
+                    <!-- Category Filter Pills -->
+                    <div class="flex items-center gap-1.5 bg-slate-200/70 p-1 rounded-xl self-start sm:self-auto">
+                        <button onclick="setFilter('ALL')" id="filter-all" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-sm transition">All</button>
+                        <button onclick="setFilter('Interest')" id="filter-interest" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Interest</button>
+                        <button onclick="setFilter('Extra Charge')" id="filter-extra" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Extra Charge</button>
+                    </div>
+                </div>
+
+                <!-- Responsive Table Wrapper -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200/80 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3.5 px-4 sm:px-6">Date</th>
+                                <th class="py-3.5 px-4 sm:px-6">Details</th>
+                                <th class="py-3.5 px-4 sm:px-6 text-right">Amount (₹)</th>
+                                <th class="py-3.5 px-3 sm:px-4 text-center w-14">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="records-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Rows injected dynamically via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State Illustration (Shown when no records match) -->
+                <div id="empty-state" class="hidden py-12 px-6 text-center">
+                    <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-700">No Records Found</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 max-w-xs mx-auto mt-1">Use the form on the left to add an Interest or Extra Charge entry, or restore from a backup file.</p>
+                </div>
+
+                <!-- Summary Footer Block at the End of Table (Category Totals & Grand Total) -->
+                <div class="bg-slate-50 border-t-2 border-slate-200 p-5 sm:p-6 mt-auto">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Summary Breakdown</h3>
+                    
+                    <div class="space-y-2.5 text-sm">
+                        <!-- Total Interest Row -->
+                        <div class="flex items-center justify-between py-1.5 px-3 rounded-xl bg-white border border-slate-200/60">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                                <span class="font-medium text-slate-700">Total Interest</span>
+                            </div>
+                            <span id="footer-total-interest" class="font-bold text-indigo-700">₹0.00</span>
+                        </div>
+
+                        <!-- Total Extra Charge Row -->
+                        <div class="flex items-center justify-between py-1.5 px-3 rounded-xl bg-white border border-slate-200/60">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                <span class="font-medium text-slate-700">Total Extra Charge</span>
+                            </div>
+                            <span id="footer-total-extra" class="font-bold text-amber-700">₹0.00</span>
+                        </div>
+
+                        <!-- Grand Total Row -->
+                        <div class="flex items-center justify-between py-3 px-4 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-700 text-white shadow-sm mt-2">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-coins text-amber-300"></i>
+                                <span class="font-bold tracking-wide">Grand Total (Interest + Extra Charge)</span>
+                            </div>
+                            <span id="footer-grand-total" class="text-lg sm:text-xl font-extrabold">₹0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200/80 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p>© <span id="current-year"></span> RupeeLedger. All data is stored securely in your browser's Local Storage.</p>
+            <p class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Local Storage Active
+            </p>
+        </div>
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        // ==========================================
+        // STATE MANAGEMENT & INITIALIZATION
+        // ==========================================
+        const STORAGE_KEY = 'rupee_ledger_records_v1';
+        let records = [];
+        let currentFilter = 'ALL';
+        let interestMode = 'simple'; // 'simple' or 'compound'
+        let lastCalculatedInterest = 0;
+
+        // Format number as Indian Rupees (₹1,23,456.00)
+        const formatINR = (amount) => {
+            const num = parseFloat(amount) || 0;
+            return '₹' + num.toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        };
+
+        // Format YYYY-MM-DD to readable DD MMM YYYY
+        const formatDateDisplay = (dateStr) => {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+            return dateObj.toLocaleDateString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+        };
+
+        // Initialize App on Window Load
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('current-year').textContent = new Date().getFullYear();
+            
+            // Set default date in form to today
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('rec-date').value = today;
+
+            loadFromLocalStorage();
+            renderApp();
+        });
+
+        // ==========================================
+        // LOCAL STORAGE OPERATIONS
+        // ==========================================
+        function loadFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        records = parsed;
+                    }
+                }
+            } catch (err) {
+                console.error('Error loading from localStorage:', err);
+                showToast('Failed to load saved records from storage.', 'error');
+            }
+        }
+
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (err) {
+                console.error('Error saving to localStorage:', err);
+                showToast('Storage quota exceeded or unavailable.', 'error');
+            }
+        }
+
+        // ==========================================
+        // INTEREST CALCULATOR LOGIC
+        // ==========================================
+        function setInterestType(mode) {
+            interestMode = mode;
+            const btnSimple = document.getElementById('btn-simple');
+            const btnCompound = document.getElementById('btn-compound');
+
+            if (mode === 'simple') {
+                btnSimple.className = 'px-2.5 py-1 rounded-lg bg-white text-brand-600 shadow-sm transition';
+                btnCompound.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+            } else {
+                btnCompound.className = 'px-2.5 py-1 rounded-lg bg-white text-brand-600 shadow-sm transition';
+                btnSimple.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+            }
+            calculateInterest();
+        }
+
+        function calculateInterest() {
+            const principal = parseFloat(document.getElementById('calc-principal').value) || 0;
+            const rate = parseFloat(document.getElementById('calc-rate').value) || 0;
+            const ratePeriod = document.getElementById('calc-rate-period').value; // 'yearly' or 'monthly'
+            const time = parseFloat(document.getElementById('calc-time').value) || 0;
+            const timeUnit = document.getElementById('calc-time-unit').value; // 'years', 'months', 'days'
+
+            if (principal <= 0 || rate <= 0 || time <= 0) {
+                lastCalculatedInterest = 0;
+                document.getElementById('calc-result-interest').textContent = '₹0.00';
+                document.getElementById('calc-result-total').textContent = formatINR(principal);
+                return;
+            }
+
+            // Convert annual rate if monthly rate was provided
+            const annualRate = ratePeriod === 'monthly' ? rate * 12 : rate;
+
+            // Convert time into years
+            let timeInYears = time;
+            if (timeUnit === 'months') {
+                timeInYears = time / 12;
+            } else if (timeUnit === 'days') {
+                timeInYears = time / 365;
+            }
+
+            let interest = 0;
+            if (interestMode === 'simple') {
+                // Simple Interest: (P * R * T) / 100
+                interest = (principal * annualRate * timeInYears) / 100;
+            } else {
+                // Compound Interest (Compounded Annually): P * ((1 + R/100)^T - 1)
+                const amount = principal * Math.pow((1 + annualRate / 100), timeInYears);
+                interest = amount - principal;
+            }
+
+            lastCalculatedInterest = Math.round(interest * 100) / 100;
+            const totalPayable = principal + lastCalculatedInterest;
+
+            document.getElementById('calc-result-interest').textContent = formatINR(lastCalculatedInterest);
+            document.getElementById('calc-result-total').textContent = formatINR(totalPayable);
+        }
+
+        function transferToRecord() {
+            if (lastCalculatedInterest <= 0) {
+                showToast('Please enter valid principal, rate, and time first.', 'warning');
+                return;
+            }
+            document.getElementById('rec-details').value = 'Interest';
+            document.getElementById('rec-amount').value = lastCalculatedInterest.toFixed(2);
+            
+            // Highlight amount field briefly
+            const amountInput = document.getElementById('rec-amount');
+            amountInput.focus();
+            showToast(`Copied ${formatINR(lastCalculatedInterest)} to record form!`, 'success');
+        }
+
+        // ==========================================
+        // RECORD MANAGEMENT (ADD, DELETE, FILTER)
+        // ==========================================
+        function addRecord(e) {
+            e.preventDefault();
+            
+            const dateVal = document.getElementById('rec-date').value;
+            const detailsVal = document.getElementById('rec-details').value;
+            const amountVal = parseFloat(document.getElementById('rec-amount').value);
+
+            if (!dateVal || !detailsVal || isNaN(amountVal) || amountVal <= 0) {
+                showToast('Please enter a valid date, category, and positive amount.', 'error');
+                return;
+            }
+
+            const newRecord = {
+                id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+                date: dateVal,
+                details: detailsVal, // "Interest" or "Extra Charge"
+                amount: Math.round(amountVal * 100) / 100
+            };
+
+            records.unshift(newRecord); // Add newest on top
+            // Sort by date descending so chronological order stays clean
+            records.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            saveToLocalStorage();
+            renderApp();
+
+            // Reset amount field only, keep date convenient
+            document.getElementById('rec-amount').value = '';
+            showToast(`${detailsVal} of ${formatINR(newRecord.amount)} added!`, 'success');
+        }
+
+        function deleteRecord(id) {
+            showConfirmModal(
+                'Delete Record?',
+                'This entry will be permanently removed from your ledger.',
+                () => {
+                    records = records.filter(item => item.id !== id);
+                    saveToLocalStorage();
+                    renderApp();
+                    showToast('Record deleted successfully.', 'info');
+                }
+            );
+        }
+
+        function setFilter(filterType) {
+            currentFilter = filterType;
+            
+            const pills = {
+                'ALL': document.getElementById('filter-all'),
+                'Interest': document.getElementById('filter-interest'),
+                'Extra Charge': document.getElementById('filter-extra')
+            };
+
+            Object.keys(pills).forEach(key => {
+                if (key === filterType) {
+                    pills[key].className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-sm transition';
+                } else {
+                    pills[key].className = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+                }
+            });
+
+            renderTable();
+        }
+
+        // ==========================================
+        // RENDERING UI & TOTALS
+        // ==========================================
+        function renderApp() {
+            renderTable();
+            updateTotals();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('records-tbody');
+            const emptyState = document.getElementById('empty-state');
+            tbody.innerHTML = '';
+
+            const filteredRecords = currentFilter === 'ALL' 
+                ? records 
+                : records.filter(r => r.details === currentFilter);
+
+            if (filteredRecords.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            filteredRecords.forEach(rec => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/90 transition group';
+
+                const isInterest = rec.details === 'Interest';
+                const badgeClass = isInterest 
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200/70' 
+                    : 'bg-amber-50 text-amber-700 border-amber-200/70';
+                const iconClass = isInterest 
+                    ? 'fa-percent text-indigo-500' 
+                    : 'fa-file-invoice-dollar text-amber-500';
+
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 sm:px-6 whitespace-nowrap font-medium text-slate-700">
+                        ${formatDateDisplay(rec.date)}
+                    </td>
+                    <td class="py-3.5 px-4 sm:px-6 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeClass}">
+                            <i class="fa-solid ${iconClass} text-[10px]"></i>
+                            ${rec.details}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 sm:px-6 whitespace-nowrap text-right font-bold text-slate-800">
+                        ${formatINR(rec.amount)}
+                    </td>
+                    <td class="py-3.5 px-3 sm:px-4 whitespace-nowrap text-center">
+                        <button onclick="deleteRecord('${rec.id}')" title="Delete Entry"
+                            class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex items-center justify-center">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateTotals() {
+            let totalInterest = 0;
+            let interestCount = 0;
+            let totalExtra = 0;
+            let extraCount = 0;
+
+            records.forEach(rec => {
+                const amt = parseFloat(rec.amount) || 0;
+                if (rec.details === 'Interest') {
+                    totalInterest += amt;
+                    interestCount++;
+                } else if (rec.details === 'Extra Charge') {
+                    totalExtra += amt;
+                    extraCount++;
+                }
+            });
+
+            const grandTotal = totalInterest + totalExtra;
+
+            // Update Top KPI Cards
+            document.getElementById('kpi-interest').textContent = formatINR(totalInterest);
+            document.getElementById('kpi-interest-count').innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span> ${interestCount} ${interestCount === 1 ? 'entry' : 'entries'} recorded`;
+
+            document.getElementById('kpi-extra').textContent = formatINR(totalExtra);
+            document.getElementById('kpi-extra-count').innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> ${extraCount} ${extraCount === 1 ? 'entry' : 'entries'} recorded`;
+
+            document.getElementById('kpi-grand').textContent = formatINR(grandTotal);
+
+            // Update Bottom Summary Breakdown
+            document.getElementById('footer-total-interest').textContent = formatINR(totalInterest);
+            document.getElementById('footer-total-extra').textContent = formatINR(totalExtra);
+            document.getElementById('footer-grand-total').textContent = formatINR(grandTotal);
+        }
+
+        // ==========================================
+        // BACKUP, RESTORE & RESET FUNCTIONALITY
+        // ==========================================
+        function backupData() {
+            if (records.length === 0) {
+                showToast('No records available to backup.', 'warning');
+                return;
+            }
+
+            try {
+                const backupPayload = {
+                    app: 'RupeeLedger',
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    records: records
+                };
+
+                const dataStr = JSON.stringify(backupPayload, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+
+                const dateStamp = new Date().toISOString().split('T')[0];
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `RupeeLedger_Backup_${dateStamp}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                showToast('Backup JSON file downloaded!', 'success');
+            } catch (err) {
+                console.error('Backup failed:', err);
+                showToast('Failed to generate backup file.', 'error');
+            }
+        }
+
+        function restoreData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    // Support both wrapped backup format and raw array format
+                    const importedRecords = Array.isArray(parsed) ? parsed : parsed.records;
+
+                    if (!Array.isArray(importedRecords)) {
+                        throw new Error('Invalid backup format');
+                    }
+
+                    // Validate & sanitize records
+                    const validRecords = importedRecords.filter(item => 
+                        item && 
+                        typeof item.date === 'string' && 
+                        (item.details === 'Interest' || item.details === 'Extra Charge') &&
+                        !isNaN(parseFloat(item.amount))
+                    ).map(item => ({
+                        id: item.id || (Date.now().toString() + Math.random().toString(36).substring(2, 6)),
+                        date: item.date,
+                        details: item.details,
+                        amount: Math.round(parseFloat(item.amount) * 100) / 100
+                    }));
+
+                    if (validRecords.length === 0) {
+                        showToast('No valid records found in the selected file.', 'error');
+                        event.target.value = '';
+                        return;
+                    }
+
+                    showConfirmModal(
+                        'Restore Backup Data?',
+                        `Found ${validRecords.length} valid records. This will replace your current ledger entries.`,
+                        () => {
+                            records = validRecords.sort((a, b) => new Date(b.date) - new Date(a.date));
+                            saveToLocalStorage();
+                            renderApp();
+                            showToast(`Successfully restored ${validRecords.length} records!`, 'success');
+                        }
+                    );
+                } catch (err) {
+                    console.error('Restore error:', err);
+                    showToast('Invalid JSON backup file.', 'error');
+                } finally {
+                    // Reset file input so the same file can be selected again if needed
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function confirmReset() {
+            if (records.length === 0) {
+                showToast('Ledger is already empty.', 'info');
+                return;
+            }
+
+            showConfirmModal(
+                'Reset All Data?',
+                'Warning: This will erase all saved records from local storage. Make sure you have a backup first!',
+                () => {
+                    records = [];
+                    localStorage.removeItem(STORAGE_KEY);
+                    renderApp();
+                    showToast('All records have been cleared.', 'info');
+                }
+            );
+        }
+
+        // ==========================================
+        // CUSTOM MODAL & TOAST UI HELPERS
+        // ==========================================
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+            const cancelBtn = document.getElementById('modal-cancel-btn');
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            confirmBtn.onclick = () => {
+                closeModal();
+                onConfirm();
+            };
+
+            cancelBtn.onclick = closeModal;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                warning: 'bg-amber-500 text-white border-amber-400',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transform transition-all duration-300 translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i>
+                <span class="flex-grow">${message}</span>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
+```
